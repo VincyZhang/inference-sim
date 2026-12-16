@@ -27,6 +27,12 @@ func (c *Chip) Validate() *validate.Problems {
 		p.Field("Provenance", "%q is not a recognized provenance", c.Provenance)
 	}
 	checkFieldProvenance(p, c.Provenance, c.FieldProvenance, reflect.ValueOf(*c), chipFields)
+	if c.Platform != "" && c.Platform != "cuda" && c.Platform != "xpu" {
+		p.Field("Platform", "%q must be cuda or xpu", c.Platform)
+	}
+	if c.EffectivePlatform() == "xpu" && (c.SMCount != 0 || c.ComputeCapability != "") {
+		p.Field("Platform", "xpu must not state CUDA SMCount or ComputeCapability")
+	}
 	if c.HostCPU != "" && c.HostCPU != HostCPUx86 && c.HostCPU != HostCPUGrace {
 		p.Field("HostCPU", "%q is not a host CPU architecture; use %s", c.HostCPU, strings.Join(HostCPUs(), " or "))
 	}
@@ -115,7 +121,7 @@ func (c *Chip) Validate() *validate.Problems {
 	// decodes to zero and is rejected here alongside a negative one: every chip must
 	// declare how many SMs it ships, since a model sizes a withheld-SM derate as a
 	// fraction of it.
-	if c.SMCount <= 0 {
+	if c.EffectivePlatform() != "xpu" && c.SMCount <= 0 {
 		p.Field("SMCount", "must be positive; every chip must declare its SM count")
 	}
 	// Packaging counts are zero when unstated; a negative one is a mistake that the scenario

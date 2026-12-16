@@ -60,7 +60,7 @@ var requiredKeys = map[string][]string{
 	"frame.Replications":           {},
 	"frame.Stop":                   {"rule"},
 	"frame.Warmup":                 {},
-	"hardware.Chip":                {"BwPeakTBs", "IntraNodeBwGBps", "MemoryGiB", "Provenance", "SMCount", "TFlopsPeak"},
+	"hardware.Chip":                {"BwPeakTBs", "IntraNodeBwGBps", "MemoryGiB", "Provenance", "TFlopsPeak"},
 	"hardware.Fabric":              {"InterNodeBwGBps", "Provenance"},
 	"hardware.StorageDevice":       {},
 	"kernelimpls.Engine":           {"commit", "kind", "version"},

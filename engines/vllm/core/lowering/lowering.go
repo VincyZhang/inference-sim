@@ -73,6 +73,9 @@ type lowerContext struct {
 // hopper reports whether the chip is the SM90 family: the stated compute capability, or for a
 // chip that states none, no native NVFP4.
 func (c *lowerContext) hopper() bool {
+	if c.chip.EffectivePlatform() == "xpu" {
+		return false
+	}
 	if c.family > 0 {
 		return c.family == 9
 	}
@@ -301,6 +304,10 @@ func lower(in Input, eng vllmsettings.Settings, g *model.Graph, sp *model.Specul
 	}
 	p.Collectives = plan.CollectivePlan{SequenceParallelMoE: lay.SequenceParallelMoE,
 		SequenceParallelModel: lay.ModelSequenceParallel}
+	if in.Chip.EffectivePlatform() == "xpu" && lay.TP > 1 {
+		lay.CustomAllReduce = false
+		p.Collectives.AllReduce = plan.AllReduceXCCL
+	}
 	targetKinds, draftKinds := g.LayerKinds, []model.LayerKind(nil)
 	if in.Draft != nil {
 		targetKinds, draftKinds = withoutSpeculatorKinds(g), c.speculatorKinds

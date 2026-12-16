@@ -633,6 +633,7 @@ func (k *Kernel) pagedKVBytes(tokens int, perToken float64) int64 {
 // calls this per simulated step, millions of times, can use StepTimeInto instead and reuse
 // one map across calls, which removes that allocation.
 func (k *Kernel) StepTime(b kernel.Batch) kernel.StepEstimate {
+	k.checkXPUStep(b)
 	if len(k.stages) > 0 && b.PaddedTokens() > 0 {
 		return k.stagedStepTime(b, nil)
 	}
@@ -650,6 +651,7 @@ func (k *Kernel) StepTime(b kernel.Batch) kernel.StepEstimate {
 // the prefills a context gather packs -- and BenchmarkStepTimeIntoDecode reports how many.
 func (k *Kernel) StepTimeInto(b kernel.Batch,
 	per map[kernel.Resource]time.Duration) kernel.StepEstimate {
+	k.checkXPUStep(b)
 	for r := range per {
 		delete(per, r)
 	}

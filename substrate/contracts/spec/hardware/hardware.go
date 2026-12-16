@@ -71,7 +71,10 @@ type Chip struct {
 	// the path stem as its only source. This matches workload.Shape (#25) and the package
 	// doc above, which the field previously contradicted by carrying `yaml:"name"` (#27).
 	Name       string           `yaml:"-"`
+	// Provenance records where the hardware facts were obtained.
 	Provenance vocab.Provenance `yaml:"Provenance"`
+	// Platform separates CUDA architecture facts from non-CUDA devices (such as "xpu").
+	Platform string `yaml:"Platform,omitempty"`
 	// FieldProvenance records, per field, a source other than the file's Provenance (design
 	// SUB-18): "datasheet", "published", or "measured:<device>". A field it does not name has
 	// the file's Provenance, so a file of datasheet figures states only its exceptions. The key
@@ -174,7 +177,10 @@ type Fabric struct {
 	// is the file's stem, LoadFabric stamps it, and an in-file `name` is a rejected unknown
 	// field rather than a competing source of truth.
 	Name       string           `yaml:"-"`
+	// Provenance records where the hardware facts were obtained.
 	Provenance vocab.Provenance `yaml:"Provenance"`
+	// Platform separates CUDA architecture facts from non-CUDA devices (such as "xpu").
+	Platform string `yaml:"Platform,omitempty"`
 	// FieldProvenance is the per-field source, as on Chip (design SUB-18).
 	FieldProvenance map[string]string `yaml:"FieldProvenance,omitempty"`
 
@@ -276,9 +282,20 @@ func (d *StorageDevice) UnmarshalYAML(node *yaml.Node) error {
 	return nil
 }
 
+// EffectivePlatform preserves the interpretation of pre-platform catalog entries as CUDA.
+func (c *Chip) EffectivePlatform() string {
+	if c.Platform == "" {
+		return "cuda"
+	}
+	return c.Platform
+}
+
 // CapabilityMajor returns the major version of ComputeCapability, and false when it is
 // unstated or malformed.
 func (c *Chip) CapabilityMajor() (int, bool) {
+	if c.EffectivePlatform() != "cuda" {
+		return 0, false
+	}
 	if !capabilityForm.MatchString(c.ComputeCapability) {
 		return 0, false
 	}

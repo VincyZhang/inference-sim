@@ -163,6 +163,9 @@ func newOnce(in Inputs) (*Kernel, error) {
 		return nil, fmt.Errorf("pool index %d is outside the deployment's %d pool(s)",
 			in.PoolIndex, len(in.Deployment.Pools))
 	}
+	if err := xpuPreflight(in); err != nil {
+		return nil, err
+	}
 	if isNil(in.Check) {
 		return nil, fmt.Errorf("a kernel needs engine rules for version %q",
 			in.Scenario.EngineRelease())
@@ -312,7 +315,7 @@ func construct(in Inputs) (*Kernel, error) {
 	if err != nil {
 		return nil, err
 	}
-	coeffs, err := resolve.Load(in.Coefficients, resolve.Scope{
+	coeffs, err := resolve.Load(platformCoefficients(in.Coefficients, *in.Chip), resolve.Scope{
 		Hardware: in.Chip.Name, Model: in.Model.Name,
 		TP: layout.TP, EP: layout.ExpertWidth, NodesSpanned: layout.NodesSpanned,
 		Fabric:          fabricName,
@@ -1407,6 +1410,11 @@ func (k *Kernel) lift(c *resolve.Coefficients, g *model.Graph, cacheBytes float6
 // communicator, four buffers of activation -- which no Provenance entry could see, and the
 // engine workspace, which was loaded and never read.
 func (k *Kernel) liftMemory(c *resolve.Coefficients, g *model.Graph) error {
+	if k.chip.EffectivePlatform() == "xpu" {
+		k.assume("non_kv_runtime_memory", "UNPRICED",
+			"runtime, activation and workspace occupancy need native startup qualification, not CUDA memory coefficients")
+		return nil
+	}
 	need := func(name string) (float64, error) {
 		v, err := c.Value(name)
 		if err != nil {
@@ -1703,13 +1711,19 @@ func (k *Kernel) liftCollectiveFloors(c *resolve.Coefficients) error {
 		keys = append(keys, collKey{Op: model.OpAllGather, Group: price.GroupPCP})
 	}
 	for _, key := range keys {
+		if k.chip.EffectivePlatform() == "xpu" {
+			width, _ := k.groupSize(key.Group)
+			if key.Op == model.OpReduceScatter || key.Op == model.OpAll2All || width <= 1 {
+				continue
+			}
+		}
 		measured := names[key.Op]
 		lane := measured
 		if key.Op == model.OpAllReduce && key.Group == price.GroupTP {
 			lane = k.allReduceLane()
 		}
 		t, err := k.collectiveTriple(c, key, lane, dtype, chip)
-		if err != nil && lane != measured {
+		if err != nil && lane != measured && k.allReduce != plan.AllReduceXCCL {
 			// The engine states a kernel no sweep measures at this width on this part. The
 			// default lane is a different kernel's figure, so it is recorded, not silent.
 			def, derr := k.collectiveTriple(c, key, measured, dtype, chip)

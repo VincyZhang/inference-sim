@@ -284,6 +284,21 @@ func (g *generator) structSchema(t reflect.Type) (map[string]any, error) {
 	if commentKeys[t] {
 		s["patternProperties"] = map[string]any{"^_comment(_.+)?$": map[string]any{}}
 	}
+	if defName(t) == "hardware.Chip" {
+		s["oneOf"] = []any{
+			map[string]any{"type": "object", "required": []string{"SMCount"}, "properties": map[string]any{
+				"Platform":        map[string]any{"enum": []string{"", "cuda"}},
+				"SMCount":         map[string]any{"type": "integer", "minimum": 1},
+				"IntraNodeBwGBps": map[string]any{"type": "number", "exclusiveMinimum": 0},
+			}},
+			map[string]any{"type": "object", "required": []string{"Platform"}, "properties": map[string]any{
+				"Platform":          map[string]any{"enum": []string{"xpu"}},
+				"SMCount":           map[string]any{"enum": []int{0}},
+				"ComputeCapability": map[string]any{"enum": []string{""}},
+				"IntraNodeBwGBps":   map[string]any{"type": "number", "minimum": 0},
+			}},
+		}
+	}
 	return s, nil
 }
 
