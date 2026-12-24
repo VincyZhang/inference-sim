@@ -1764,6 +1764,16 @@ coefficients:
         - {kind: model, cite: "Intel Arc Pro B60 GQA prefill attention + unmodeled per-layer elementwise/prep floor calibration (Step 4)", role: primary}
       rationale: >
         Step 4 calibrated prefill attention floor on Intel Arc Pro B60, absorbing unmodeled per-layer elementwise/preparation latency without affecting decode.
+  - attention_prefill_floor:
+      value: 2000.0
+      units: us_per_transfer
+      method: assumed
+      fitted: false
+      scope: {hardware: [b60], model: [qwen2.5-7b-instruct], tp: [1, 2, 4], nodes_spanned: [1]}
+      sources:
+        - {kind: model, cite: "v0.35.0 Qwen2.5-7B-Instruct (TransformersForCausalLM) B60 calibration", role: primary}
+      rationale: >
+        v0.35.0 TransformersForCausalLM prefill per-layer floor for Qwen2.5-7B-Instruct on Intel Arc Pro B60.
   - attention_prefill_work_scale:
       value: 0.52
       units: dimensionless

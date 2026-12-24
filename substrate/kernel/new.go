@@ -367,6 +367,7 @@ func construct(in Inputs) (*Kernel, error) {
 	k.tp = float64(max(layout.TP, 1))
 	// The pool's own connector and offload, else the deployment's (Deployment.PoolOffload).
 	off, pd := in.Deployment.PoolOffload(in.PoolIndex), in.Deployment.PoolPDTransfer(in.PoolIndex)
+	k.pdTransfer = pd
 	k.kvConnector = (off != nil && off.Connector != "") || (pd != nil && pd.Connector != "")
 
 	// The served weight format, as the engine resolved it: the checkpoint's own, or the one its
@@ -965,6 +966,11 @@ func (k *Kernel) lift(c *resolve.Coefficients, g *model.Graph, cacheBytes float6
 	// every collective is wrong in both directions at once, so each op resolves its
 	// own and they are looked up once here rather than per step.
 	if err := k.liftCollectiveFloors(c); err != nil {
+		return err
+	}
+	defaultPDFloor := k.collectiveFloors[collKey{Op: model.OpAll2All, Group: price.GroupExpert}]
+	k.pdIntraBytesPerSecond, k.pdFloor, err = xpuPDTransferRates(k.chip, k.pdTransfer, k.layout.TP, k.nvlinkBytesPerSecond, defaultPDFloor)
+	if err != nil {
 		return err
 	}
 
@@ -2393,8 +2399,23 @@ func validateXPUPlan(in Inputs) error {
 	if in.Scenario.Engine == nil || in.Scenario.Engine.Kind != "vllm" {
 		return fmt.Errorf("B60 XPU supports only the vLLM engine")
 	}
-	if p.Role != deployment.RoleColocated || in.Deployment.StatesPDTransfer() {
-		return fmt.Errorf("B60 XPU supports only aggregated deployments; P/D disaggregation is not supported")
+	if in.Deployment.StatesPDTransfer() {
+		pd := in.Deployment.PoolPDTransfer(in.PoolIndex)
+		if pd == nil || !isXPUPDConnectorSupported(pd.Connector) {
+			got := ""
+			if pd != nil {
+				got = pd.Connector
+			}
+			return fmt.Errorf("B60 XPU P/D disaggregation supports only NixlConnector (got %q)", got)
+		}
+		if tr := pd.EffectiveTransport(); tr != "rdma" && tr != "tcp" {
+			return fmt.Errorf("B60 XPU NIXL P/D transfer supports only rdma or tcp transport (got %q)", pd.Transport)
+		}
+		for _, peer := range in.Deployment.Pools {
+			if peer.Parallel.TP != pl.TP || peer.Parallel.PP != 1 || peer.Parallel.DP != 1 {
+				return fmt.Errorf("B60 XPU P/D disaggregation requires equal TP across prefill and decode pools (got %d vs %d)", pl.TP, peer.Parallel.TP)
+			}
+		}
 	}
 	if in.Chip.Name != "b60" ||
 		(pl.TP != 1 && pl.TP != 2 && pl.TP != 4) || pl.PP != 1 || pl.DP != 1 || pl.PCP > 1 || pl.DCP > 1 ||

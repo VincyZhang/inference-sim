@@ -580,6 +580,9 @@ func (d *Deployment) validatePools(p *validate.Problems) {
 	// Every prefill and decode engine runs a KV connector: its pool's own (pools[i].pd_transfer)
 	// or the deployment's. With neither stated anywhere the deployment-level block is named,
 	// as it always was.
+	if d.PDTransfer != nil {
+		validatePDTransferTransport(p, "pd_transfer", d.PDTransfer)
+	}
 	if roles[RolePrefill] > 0 && d.PDTransfer == nil {
 		stated := false
 		for _, pool := range d.Pools {
@@ -746,7 +749,19 @@ func (d *Deployment) validatePoolKV(p *validate.Problems) {
 			if t.Connector == "" {
 				p.Field(at+".pd_transfer.connector", "required: names the pool's KV connector")
 			}
+			validatePDTransferTransport(p, at+".pd_transfer", t)
 		}
+	}
+}
+
+func validatePDTransferTransport(p *validate.Problems, at string, t *PDTransfer) {
+	if t == nil || t.Transport == "" {
+		return
+	}
+	switch t.EffectiveTransport() {
+	case "rdma", "tcp":
+	default:
+		p.Field(at+".transport", "must be \"rdma\" or \"tcp\", got %q", t.Transport)
 	}
 }
 

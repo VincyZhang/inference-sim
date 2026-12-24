@@ -109,8 +109,19 @@ func Lower(in Input) (low *plan.Lowered, err error) {
 	}
 	if in.Chip.EffectivePlatform() == "xpu" {
 		pool := in.Deployment.Pools[in.PoolIndex]
-		if pool.Role != deployment.RoleColocated || in.Deployment.StatesPDTransfer() {
-			return nil, fmt.Errorf("B60 XPU supports only aggregated deployments; P/D disaggregation is not supported")
+		if in.Deployment.StatesPDTransfer() {
+			if pd := in.Deployment.PoolPDTransfer(in.PoolIndex); pd == nil || (!strings.EqualFold(pd.Connector, "nixl") && !strings.EqualFold(pd.Connector, "NixlConnector")) {
+				got := ""
+				if pd != nil {
+					got = pd.Connector
+				}
+				return nil, fmt.Errorf("B60 XPU P/D disaggregation supports only NixlConnector (got %q)", got)
+			}
+			for _, peer := range in.Deployment.Pools {
+				if peer.Parallel.TP != pool.Parallel.TP || peer.Parallel.PP != 1 || peer.Parallel.DP != 1 {
+					return nil, fmt.Errorf("B60 XPU P/D disaggregation requires equal TP across prefill and decode pools")
+				}
+			}
 		}
 		if pool.Parallel.EnableExpertParallel {
 			return nil, fmt.Errorf("B60 XPU does not support expert parallelism")

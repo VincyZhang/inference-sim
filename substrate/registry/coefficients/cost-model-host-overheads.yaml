@@ -722,6 +722,17 @@ coefficients:
         - {kind: model, cite: "Intel Arc Pro B60 x86 host kernel launch/dispatch gap calibration (Step 4)", role: primary}
       rationale: >
         Step 4 calibrated per-kernel host launch and dispatch gap exposed on the critical path for Intel Arc Pro B60 on x86.
+  - host_launch_per_kernel:
+      value: 5.0
+      units: us_per_transfer
+      method: assumed
+      fitted: false
+      scope: {hardware: [b60], model: [qwen2.5-7b-instruct], host_cpu: [x86]}
+      code_ids: [898e7d15b852a1781d220106436084edb24fba7a18cc0219174d7dc9bc12be1e]
+      sources:
+        - {kind: model, cite: "v0.35.0 Qwen2.5-7B-Instruct (TransformersForCausalLM) B60 calibration", role: primary}
+      rationale: >
+        v0.35.0 TransformersForCausalLM fallback per-kernel host launch/dispatch gap for Qwen2.5-7B-Instruct on Intel Arc Pro B60.
   - host_admission_per_token:
       value: 0
       units: us_per_token

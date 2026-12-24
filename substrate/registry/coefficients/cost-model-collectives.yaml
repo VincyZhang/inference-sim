@@ -10120,17 +10120,57 @@ coefficients:
 
   # --- b200: NVIDIA B200, NCCL 2.29.2 --- A100-80 is the same silicon as A100-SXM -- the catalog's own chip file says "Alias for A100-SXM" and every physical field matches -- so this carries A100-SXM's measured value under the name the kernel builds from the chip, which is how hardware_config.json's A100-80 entry resolves. Re-fit both together.
 
-  # --- b60: Intel Arc Pro B60 (oneCCL/XCCL over PCIe, 4 ranks, Step 4 calibrated) ---
-  - collective_floor_all_reduce_xccl_fp16_4rank_b60:
-      value: 42.0
+  # --- b60: Intel Arc Pro B60 (oneCCL/XCCL over PCIe, TP1/TP2/TP4 jointly calibrated) ---
+  - collective_floor_all_reduce_xccl_fp16_2rank_b60:
+      value: 65.0
       units: us_per_transfer
       method: assumed
       fitted: false
       scope: {hardware: [b60], tp: [1, 2, 4], nodes_spanned: [1]}
       sources:
-        - {kind: model, cite: "Intel Arc Pro B60 4-rank oneCCL all-reduce calibration (Step 4)", role: primary}
+        - {kind: model, cite: "Intel Arc Pro B60 joint TP1/TP2/TP4 oneCCL all-reduce calibration", role: primary}
       rationale: >
-        Step 4 calibrated per-call floor for 4-rank XCCL all-reduce on Intel Arc Pro B60, excluding host launch gap priced via host_launch_per_kernel.
+        Jointly calibrated per-call floor for 2-rank XCCL all-reduce on Intel Arc Pro B60 across TP1/TP2/TP4 serving windows.
+  - collective_floor_all_reduce_xccl_fp16_2rank_b60:
+      value: 105.0
+      units: us_per_transfer
+      method: assumed
+      fitted: false
+      scope: {hardware: [b60], model: [qwen2.5-7b-instruct], tp: [1, 2, 4], nodes_spanned: [1]}
+      sources:
+        - {kind: model, cite: "v0.35.0 Qwen2.5-7B-Instruct (TransformersForCausalLM) B60 calibration", role: primary}
+      rationale: >
+        v0.35.0 TransformersForCausalLM effective 2-rank XCCL dispatch floor for Qwen2.5-7B-Instruct on Intel Arc Pro B60.
+  - collective_transition_rate_all_reduce_xccl_fp16_2rank_b60:
+      value: 17977.62928544227
+      units: bytes_per_us
+      method: assumed
+      fitted: false
+      scope: {hardware: [b60], tp: [1, 2, 4], nodes_spanned: [1]}
+      sources:
+        - {kind: model, cite: "Intel Arc Pro B60 oneCCL all-reduce calibration", role: primary}
+      rationale: >
+        Effective transition bandwidth (~17.98 GB/s) for 2-rank XCCL all-reduce on Intel Arc Pro B60.
+  - collective_peak_rate_all_reduce_xccl_fp16_2rank_b60:
+      value: 17977.62928544227
+      units: bytes_per_us
+      method: assumed
+      fitted: false
+      scope: {hardware: [b60], tp: [1, 2, 4], nodes_spanned: [1]}
+      sources:
+        - {kind: model, cite: "Intel Arc Pro B60 oneCCL all-reduce calibration", role: primary}
+      rationale: >
+        Peak bandwidth (~17.98 GB/s) for 2-rank XCCL all-reduce on Intel Arc Pro B60.
+  - collective_floor_all_reduce_xccl_fp16_4rank_b60:
+      value: 36.0
+      units: us_per_transfer
+      method: assumed
+      fitted: false
+      scope: {hardware: [b60], tp: [1, 2, 4], nodes_spanned: [1]}
+      sources:
+        - {kind: model, cite: "Intel Arc Pro B60 joint TP1/TP2/TP4 oneCCL all-reduce calibration", role: primary}
+      rationale: >
+        Jointly calibrated per-call floor for 4-rank XCCL all-reduce on Intel Arc Pro B60 across TP1/TP2/TP4 serving windows.
   - collective_transition_rate_all_reduce_xccl_fp16_4rank_b60:
       value: 17977.62928544227
       units: bytes_per_us

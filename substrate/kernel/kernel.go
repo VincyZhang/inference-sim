@@ -204,8 +204,11 @@ type Kernel struct {
 	nHalf, kHalf         float64
 	gemmShapeAware       bool
 	epsMax, mHalf        float64
-	nvlinkBytesPerSecond float64
-	nicBytesPerSecond    float64
+	nvlinkBytesPerSecond  float64
+	pdIntraBytesPerSecond float64
+	pdFloor               time.Duration
+	pdTransfer            *deployment.PDTransfer
+	nicBytesPerSecond     float64
 	// switching is the cluster's switch groups, nil where the scenario states none.
 	// uplinkBytesPerSecond is each group's uplink capacity (uplinkRate), indexed by group.
 	// It is the physical figure, the same in every kernel of the deployment.
@@ -2027,16 +2030,24 @@ func (k *Kernel) PDTransferDemand(tokens int, from, to kernel.Placement) kernel.
 	if tokens <= 0 {
 		return kernel.TransferDemand{}
 	}
+	defaultFloor := k.collectiveFloors[collKey{Op: model.OpAll2All,
+		Group: price.GroupExpert}]
 	d := kernel.TransferDemand{
-		Floor: seconds(k.collectiveFloors[collKey{Op: model.OpAll2All,
-			Group: price.GroupExpert}].Seconds()),
+		Floor: seconds(defaultFloor.Seconds()),
 	}
 	d.Bytes = int64(math.Round(k.pdTransferBytes(tokens)))
 	switch {
 	case from.Node == to.Node:
+		if k.pdFloor > 0 {
+			d.Floor = seconds(k.pdFloor.Seconds())
+		}
+		intraRate := k.pdIntraBytesPerSecond
+		if intraRate <= 0 {
+			intraRate = k.nvlinkBytesPerSecond
+		}
 		d.Links = []kernel.LinkUse{{
 			Link:           kernel.LinkID(fmt.Sprintf("nvlink/node/%d", from.Node)),
-			BytesPerSecond: k.nvlinkBytesPerSecond,
+			BytesPerSecond: intraRate,
 		}}
 	case k.fabric.RackIsOneDomain && from.Rack == to.Rack:
 		// Multi-node NVLink makes a rack one domain, so an in-rack transfer moves at near

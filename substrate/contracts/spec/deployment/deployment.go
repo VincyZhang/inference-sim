@@ -33,6 +33,7 @@ package deployment
 import (
 	"fmt"
 	"math"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 
@@ -411,6 +412,17 @@ type Tier struct {
 // free parameter.
 type PDTransfer struct {
 	Connector string `yaml:"connector"`
+	// Transport optionally selects the underlying KV transfer transport (e.g. "rdma" or "tcp").
+	// Empty defaults to "rdma".
+	Transport string `yaml:"transport,omitempty"`
+}
+
+// EffectiveTransport returns the normalized transport ("rdma" when omitted).
+func (t *PDTransfer) EffectiveTransport() string {
+	if t == nil || t.Transport == "" {
+		return "rdma"
+	}
+	return strings.ToLower(t.Transport)
 }
 
 // DPLoadBalancing is how a data-parallel pool's ranks are exposed to clients, the engine's
