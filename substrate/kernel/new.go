@@ -1453,10 +1453,6 @@ func (k *Kernel) lift(c *resolve.Coefficients, g *model.Graph, cacheBytes float6
 // (#3032). The small CUDA-context residency vLLM does hold before its snapshot is stated as
 // an assumption below rather than priced.
 func (k *Kernel) liftMemory(c *resolve.Coefficients, g *model.Graph) error {
-	if k.chip.EffectivePlatform() == "xpu" {
-		// The vLLM XPU capacity model accounts for its own startup profile, not CUDA terms.
-		return nil
-	}
 	need := func(name string) (float64, error) {
 		v, err := c.Value(name)
 		if err != nil {
