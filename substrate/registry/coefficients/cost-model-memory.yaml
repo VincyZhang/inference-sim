@@ -350,7 +350,7 @@ coefficients:
       units: bytes_per_rank
       method: vendor_spec
       fitted: false
-      scope: {hardware: [a100-80, a100-sxm, b200, b300, gb200-nvl72, gb300, h100, h200, l40s, rtx6000pro-server]}
+      scope: {hardware: [a100-80, a100-sxm, b200, b300, b60, gb200-nvl72, gb300, h100, h200, l40s, rtx6000pro-server]}
       sources:
         - kind: model
           cite: "NVIDIA AISimulate aisimulate_core/sdk/backends/base_backend.py BaseBackend.MIN_ACTIVATION_BYTES, not overridden by VLLMBackend"
@@ -583,7 +583,7 @@ coefficients:
       units: bytes_per_rank
       method: not_charged
       fitted: false
-      scope: {hardware: [a100-80, a100-sxm, b200, b300, gb200-nvl72, gb300, h100, h200, l40s, rtx6000pro-server]}
+      scope: {hardware: [a100-80, a100-sxm, b200, b300, b60, gb200-nvl72, gb300, h100, h200, l40s, rtx6000pro-server]}
       sources:
         - kind: discussion
           cite: "vllm/v1/worker/gpu_model_runner.py profile_cudagraph_memory and vllm/v1/worker/gpu_worker.py, the accounting the dimension is taken from"
@@ -975,5 +975,66 @@ coefficients:
         - {kind: discussion, cite: "vLLM 3b3ffc97 vllm/v1/worker/gpu_worker.py:785-822 (determine_available_memory: the budget, and peak activation holding the CUDA-graph estimate)", role: supporting}
       rationale: >
         vLLM's non-torch memory growth inside the KV budget on minimax-m3-mxfp8 on h200 at 8-rank tensor parallelism, 1.950 GiB per rank: consumed memory minus Model loading took, median of 6 fit units. It is part of non_kv_cache_memory (gpu_worker.py:720-756) and is not the communicator or workspace reservation the kernel holds before the snapshot. A single-model entry, a recorded exception to the single-model ratchet: the term is minimax-m3-mxfp8's own because of its EAGLE3 drafter (method eagle3 in every fitted run), whose forward and graphs share the profile, and its block-sparse attention. The general form is inference-sim/inference-sim#2409. Fitted by scripts/fit_memory_startup.py on fit-role units only (D7); groups below 5 fit units keep the committed value. The logged peak activation holds the CUDA-graph estimate (gpu_worker.py:748-750), so this split charges the estimate once; the estimate is profile_cudagraph_memory's (vllm/v1/worker/gpu_model_runner.py:6268@v0.33.0).
+  # --- b60: Intel Arc Pro B60 (XPU, vLLM 0.35.0+xpu) ---
+  - activation_buffer_count_dense_1rank:
+      value: 20.9
+      units: dimensionless
+      method: assumed
+      fitted: false
+      scope: {hardware: [b60]}
+      sources:
+        - {kind: model, cite: "Native vLLM 0.35.0+xpu B60 startup profiles (Qwen2.5-1.5B & Qwen2.5-7B at mnbt 1024/3072/6144)", role: primary}
+      rationale: >
+        Live-buffer multiple of activation scratch for dense BF16 models on B60 at TP=1: median of transient / (max_num_batched_tokens * h * 2) across Qwen2.5-1.5B and Qwen2.5-7B startup profiles (range 19.93-22.67).
+  - activation_buffer_count_dense_2rank:
+      value: 12.6
+      units: dimensionless
+      method: assumed
+      fitted: false
+      scope: {hardware: [b60]}
+      sources:
+        - {kind: model, cite: "Native vLLM 0.35.0+xpu B60 startup profiles (Qwen2.5-1.5B & Qwen2.5-7B at mnbt 1024/3072/6144)", role: primary}
+      rationale: >
+        Live-buffer multiple of activation scratch for dense BF16 models on B60 at TP=2: median of transient / (max_num_batched_tokens * h * 2) across Qwen2.5-1.5B and Qwen2.5-7B startup profiles (range 12.04-13.08).
+  - activation_buffer_count_dense_4rank:
+      value: 8.4
+      units: dimensionless
+      method: assumed
+      fitted: false
+      scope: {hardware: [b60]}
+      sources:
+        - {kind: model, cite: "Native vLLM 0.35.0+xpu B60 startup profiles (Qwen2.5-1.5B & Qwen2.5-7B at mnbt 1024/3072/6144)", role: primary}
+      rationale: >
+        Live-buffer multiple of activation scratch for dense BF16 models on B60 at TP=4: median of transient / (max_num_batched_tokens * h * 2) across Qwen2.5-1.5B and Qwen2.5-7B startup profiles (range 8.04-9.04).
+  - nontorch_in_budget_bytes_1rank:
+      value: 1906646712
+      units: bytes_per_rank
+      method: assumed
+      fitted: false
+      scope: {hardware: [b60]}
+      sources:
+        - {kind: model, cite: "Native vLLM 0.35.0+xpu B60 startup logs (qwen3-1p1d TP1: 0.68 GiB non-torch + ~1.10 GiB nominal-vs-visible 24 vs 22.71 GiB offset)", role: primary}
+      rationale: >
+        Non-torch memory growth inside the KV budget on B60 at TP=1 (0.68 GiB Level Zero/PyTorch XPU residency plus the ~1.10 GiB offset between 24 GiB nominal and 22.71 GiB driver-visible memory at ~0.85 utilization).
+  - nontorch_in_budget_bytes_2rank:
+      value: 1928121548
+      units: bytes_per_rank
+      method: assumed
+      fitted: false
+      scope: {hardware: [b60]}
+      sources:
+        - {kind: model, cite: "Native vLLM 0.35.0+xpu B60 startup logs (qwen25-2p1d TP2: 0.70 GiB non-torch + ~1.10 GiB nominal-vs-visible 24 vs 22.71 GiB offset)", role: primary}
+      rationale: >
+        Non-torch memory growth inside the KV budget on B60 at TP=2 (0.70 GiB Level Zero/PyTorch XPU residency plus the ~1.10 GiB offset between 24 GiB nominal and 22.71 GiB driver-visible memory at ~0.85 utilization).
+  - nontorch_in_budget_bytes_4rank:
+      value: 1915219968
+      units: bytes_per_rank
+      method: assumed
+      fitted: false
+      scope: {hardware: [b60]}
+      sources:
+        - {kind: model, cite: "Native vLLM 0.35.0+xpu B60 startup profiles (0.69 GiB non-torch + ~1.10 GiB nominal-vs-visible 24 vs 22.71 GiB offset)", role: primary}
+      rationale: >
+        Non-torch memory growth inside the KV budget on B60 at TP=4 (0.69 GiB Level Zero/PyTorch XPU residency plus the ~1.10 GiB offset between 24 GiB nominal and 22.71 GiB driver-visible memory at ~0.85 utilization).
 
 # 14 entries generated.

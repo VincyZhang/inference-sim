@@ -2209,3 +2209,23 @@ coefficients:
         - {kind: model, cite: "Native vLLM 0.33.0 XPU B60 streaming BF16 read probes (9 fit points at 256/512/1024 MiB; 6 held-out probes at 0.073% mean APE)", role: primary}
       rationale: >
         Effective memory-bandwidth derate against the 456 GB/s nominal GDDR6 peak on Intel Arc Pro B60, fitted on 9 streaming BF16 read probes (256/512/1024 MiB) on native vLLM 0.33.0 XPU.
+  - nccl_communicator_bytes_2rank:
+      value: 408000000
+      units: bytes_per_rank
+      method: assumed
+      fitted: false
+      scope: {hardware: [b60]}
+      sources:
+        - {kind: model, cite: "Native vLLM 0.35.0+xpu B60 startup logs (qwen25-2p1d TP2 init_free 21.93 GiB vs TP1 22.31 GiB)", role: primary}
+      rationale: >
+        Bytes a rank reserves for XCCL communicator buffers at 2-rank tensor parallelism on Intel Arc Pro B60 (~0.38 GiB delta between TP1 and TP2 pre-snapshot free memory).
+  - nccl_communicator_bytes_4rank:
+      value: 408000000
+      units: bytes_per_rank
+      method: assumed
+      fitted: false
+      scope: {hardware: [b60]}
+      sources:
+        - {kind: model, cite: "Native vLLM 0.35.0+xpu B60 startup logs (extrapolated from TP2 XCCL communicator reservation)", role: primary}
+      rationale: >
+        Bytes a rank reserves for XCCL communicator buffers at 4-rank tensor parallelism on Intel Arc Pro B60, aligned with the 2-rank XCCL reservation.

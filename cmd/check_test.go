@@ -331,7 +331,7 @@ clients:
 		{"B60 estimated TP1", with(in("b60-auto-tp1"), "--num-requests", "2"), 0, "", true},
 		{"B60 estimated TP2", with(in("b60-auto-tp2")), 0, "", false},
 		{"B60 estimated TP4 off-track batch", with(in("b60-auto-tp4")), 0, "", false},
-		{"B60 estimated budget cannot fit", with(in("b60-auto-insufficient")), 1, "B60 estimate:", true},
+		{"B60 estimated budget cannot fit", with(in("b60-auto-insufficient")), 1, "no room for KV:", true},
 		{"B60 refuses extensible KV", with(in("b60-auto-extensible")), 1, "only supported on CUDA and ROCm", true},
 		{"B60 refuses zero explicit budget", with(in("b60-explicit-zero")), 1, "kv_cache_memory_bytes", true},
 		{"B60 refuses P/D", with(in("b60-pd"), "--num-instances", "2", "--prefill-instances", "1", "--decode-instances", "1"), 1, "P/D disaggregation is not supported", true},

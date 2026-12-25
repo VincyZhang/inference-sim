@@ -200,9 +200,6 @@ func (m *Model) KVMemory() (KVMemory, error) { return m.kvMemory(0) }
 
 // FixedMemory is the per-rank occupancy used by KVMemory and its Result breakdown.
 func (m *Model) FixedMemory() kernel.MemoryBreakdown {
-	if m.xpuMemory != nil {
-		return *m.xpuMemory
-	}
 	return m.k.FixedBytes()
 }
 
@@ -225,9 +222,6 @@ func (m *Model) kvMemory(reservedBytes int64) (KVMemory, error) {
 	}
 
 	deviceBytes := int64(m.id.memoryGiB * float64(gibToBytes))
-	if m.xpuMemory != nil {
-		deviceBytes = min(deviceBytes, b60VisibleMemoryBytes)
-	}
 	// vLLM requests ceil(total memory x utilization) bytes (request_memory, vllm/v1/worker/utils.py:800-801@3b3ffc97).
 	budget := int64(math.Ceil(float64(deviceBytes) * util))
 	fixedBytes := m.FixedMemory()
@@ -284,40 +278,32 @@ func (m *Model) kvMemory(reservedBytes int64) (KVMemory, error) {
 			AllocatableBytes: *stated}, nil
 	}
 	profiled := fixed
-	tp := m.id.tpRanks
-	if m.xpuMemory == nil {
-		tp = m.k.Resolved().TensorParallel()
-		// Read only on the native graph-profiling path, not for stated or B60 budgets.
-		graphsEstimated, err := profilerEstimatesGraphs(e.Env)
+	tp := m.k.Resolved().TensorParallel()
+	graphsEstimated, err := profilerEstimatesGraphs(e.Env)
+	if err != nil {
+		return KVMemory{}, err
+	}
+	if m.resolved.extensible {
+		pre, err := m.preSnapshotBytes()
 		if err != nil {
 			return KVMemory{}, err
 		}
-		if m.resolved.extensible {
-			pre, err := m.preSnapshotBytes()
-			if err != nil {
-				return KVMemory{}, err
-			}
-			kv := measuredKVBytes(deviceBytes, budget, pre, fixedBytes, graphsEstimated) - reservedBytes/int64(tp)
-			if kv <= 0 {
-				// The extensible cache's start-up refusal, with the extensible hint after warmup
-				// (shrink_kv_cache_configs, vllm/v1/core/kv_cache_planning.py:1639-1646@3b3ffc97).
-				return KVMemory{}, m.noKVMemory("a %.1f GiB device at utilization %.2f against %.1f GiB of fixed occupancy per rank",
-					float64(deviceBytes)/float64(gibToBytes), util, float64(fixed)/float64(gibToBytes))
-			}
-			// BudgetBytes is the memory the measured sizing leaves the engine: its fixed occupancy
-			// and the KV cache, so BudgetBytes - FixedBytes is the allocatable KV budget.
-			return KVMemory{DeviceBytes: deviceBytes, BudgetBytes: fixed + kv, FixedBytes: fixed, AllocatableBytes: kv}, nil
+		kv := measuredKVBytes(deviceBytes, budget, pre, fixedBytes, graphsEstimated) - reservedBytes/int64(tp)
+		if kv <= 0 {
+			// The extensible cache's start-up refusal, with the extensible hint after warmup
+			// (shrink_kv_cache_configs, vllm/v1/core/kv_cache_planning.py:1639-1646@3b3ffc97).
+			return KVMemory{}, m.noKVMemory("a %.1f GiB device at utilization %.2f against %.1f GiB of fixed occupancy per rank",
+				float64(deviceBytes)/float64(gibToBytes), util, float64(fixed)/float64(gibToBytes))
 		}
-		if !graphsEstimated {
-			profiled -= graphCapture
-		}
+		// BudgetBytes is the memory the measured sizing leaves the engine: its fixed occupancy
+		// and the KV cache, so BudgetBytes - FixedBytes is the allocatable KV budget.
+		return KVMemory{DeviceBytes: deviceBytes, BudgetBytes: fixed + kv, FixedBytes: fixed, AllocatableBytes: kv}, nil
+	}
+	if !graphsEstimated {
+		profiled -= graphCapture
 	}
 	allocatable := budget - profiled - reservedBytes/int64(tp)
 	if allocatable <= 0 {
-		if m.xpuMemory != nil {
-			return KVMemory{}, m.noKVMemory("B60 estimate: %d bytes of budget against %d bytes of fixed occupancy per rank; "+
-				"specify a measured kv_cache_memory_bytes to override", budget, fixed)
-		}
 		// vLLM's start-up refusal when nothing is left for the cache
 		// (_check_enough_kv_cache_memory, vllm/v1/core/kv_cache_planning.py:106-112@3b3ffc97).
 		return KVMemory{}, m.noKVMemory("no room for KV: a %.1f GiB device at utilization %.2f gives a "+
